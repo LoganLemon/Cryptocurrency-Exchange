@@ -1,0 +1,16 @@
+name: C++ Build & Test             # Display name on GitHub Actions tab
+
+on: [push, pull_request]           # When to run this (pushes or PRs)
+
+jobs:                              # A job = a set of steps to run
+  build:                           # You can name it anything
+    runs-on: ubuntu-latest         # Use GitHub's Ubuntu VM
+
+    steps:                         # What to actually do
+    - uses: actions/checkout@v4    # Step 1: Get your repo code
+    - name: Build project          # Step 2: Compile your code
+      run: ./build.sh              # Executes your build script
+    - name: Run automated tests    # Step 3: Run your program’s tests
+      run: ./Simulator <<EOF
+2
+EOF
