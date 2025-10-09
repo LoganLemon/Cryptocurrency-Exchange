@@ -230,7 +230,7 @@ void runTests() {
     std::cout << "TEST RESULTS: " << testsPassed << "/" << totalTests << " tests passed\n";
     
     if(testsPassed == totalTests) {
-        std::cout << "ALL TESTS PASSED! 🎉\n";
+        std::cout << "ALL TESTS PASSED!\n";
     } else {
         std::cout << "Some tests failed. Please review the implementation.\n";
     }
