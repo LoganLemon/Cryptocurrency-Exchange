@@ -76,13 +76,13 @@ void runDemo() {
     std::cout << "Step 2: Placing orders\n";
     
     // Buy orders
-    Order order1{"alice", "Buy", "BTC", 2, 45000};    // Alice wants 2 BTC at $450 each
-    Order order2{"bob", "Buy", "ETH", 5, 3000};       // Bob wants 5 ETH at $30 each
-    Order order3{"diana", "Buy", "BTC", 1, 46000};    // Diana wants 1 BTC at $460 each
+    Order order1{0, "alice", "Buy", "BTC", 2, 45000, "Open"};    // Alice wants 2 BTC at $450 each
+    Order order2{0, "bob", "Buy", "ETH", 5, 3000, "Open"};       // Bob wants 5 ETH at $30 each
+    Order order3{0, "diana", "Buy", "BTC", 1, 46000, "Open"};    // Diana wants 1 BTC at $460 each
     
     // Sell orders
-    Order order4{"charlie", "Sell", "BTC", 3, 44000}; // Charlie sells 3 BTC at $440 each
-    Order order5{"diana", "Sell", "ETH", 10, 3200};   // Diana sells 10 ETH at $32 each
+    Order order4{0, "charlie", "Sell", "BTC", 3, 44000, "Open"}; // Charlie sells 3 BTC at $440 each
+    Order order5{0, "diana", "Sell", "ETH", 10, 3200, "Open"};   // Diana sells 10 ETH at $32 each
     
     std::cout << "Adding buy orders...\n";
     exchange.AddOrder(order1);
@@ -113,8 +113,8 @@ void runDemo() {
     printSeparator();
     std::cout << "Step 4: Additional trading activity\n";
     
-    Order order6{"alice", "Sell", "BTC", 1, 47000};   // Alice sells 1 BTC at $470
-    Order order7{"bob", "Buy", "BTC", 1, 47500};      // Bob buys 1 BTC at $475
+    Order order6{0, "alice", "Sell", "BTC", 1, 47000, "Open"};   // Alice sells 1 BTC at $470
+    Order order7{0, "bob", "Buy", "BTC", 1, 47500, "Open"};      // Bob buys 1 BTC at $475
     
     exchange.AddOrder(order6);
     exchange.AddOrder(order7);
@@ -166,8 +166,8 @@ void runTests() {
     exchange.MakeDeposit("buyer", "USD", 10000);
     exchange.MakeDeposit("seller", "BTC", 10);
     
-    Order buyOrder{"buyer", "Buy", "BTC", 2, 5000};
-    Order sellOrder{"seller", "Sell", "BTC", 2, 4500};
+    Order buyOrder{0, "buyer", "Buy", "BTC", 2, 5000, "Open"};
+    Order sellOrder{0, "seller", "Sell", "BTC", 2, 4500, "Open"};
     
     bool buyAdded = exchange.AddOrder(buyOrder);
     bool sellAdded = exchange.AddOrder(sellOrder);
@@ -182,7 +182,7 @@ void runTests() {
     // Test 3: Insufficient funds
     totalTests++;
     std::cout << "Test 3: Insufficient funds handling... ";
-    Order invalidOrder{"buyer", "Buy", "BTC", 100, 5000}; // Not enough USD
+    Order invalidOrder{0, "buyer", "Buy", "BTC", 100, 5000, "Open"}; // Not enough USD
     bool shouldFail = !exchange.AddOrder(invalidOrder);
     
     if(shouldFail) {
@@ -198,8 +198,8 @@ void runTests() {
     exchange.MakeDeposit("bigbuyer", "USD", 100000);
     exchange.MakeDeposit("smallseller", "ETH", 3);
     
-    Order bigBuyOrder{"bigbuyer", "Buy", "ETH", 10, 3000};
-    Order smallSellOrder{"smallseller", "Sell", "ETH", 3, 2900};
+    Order bigBuyOrder{0, "bigbuyer", "Buy", "ETH", 10, 3000, "Open"};
+    Order smallSellOrder{0, "smallseller", "Sell", "ETH", 3, 2900, "Open"};
     
     exchange.AddOrder(bigBuyOrder);
     exchange.AddOrder(smallSellOrder);
@@ -215,9 +215,9 @@ void runTests() {
     exchange.MakeDeposit("seller2", "LTC", 5);
     exchange.MakeDeposit("buyer1", "USD", 50000);
     
-    Order sellOrder1{"seller1", "Sell", "LTC", 2, 8000}; // Higher price
-    Order sellOrder2{"seller2", "Sell", "LTC", 2, 7500}; // Lower price
-    Order buyOrder1{"buyer1", "Buy", "LTC", 2, 8500};    // Should match with lower price
+    Order sellOrder1{0, "seller1", "Sell", "LTC", 2, 8000, "Open"}; // Higher price
+    Order sellOrder2{0, "seller2", "Sell", "LTC", 2, 7500, "Open"}; // Lower price
+    Order buyOrder1{0, "buyer1", "Buy", "LTC", 2, 8500, "Open"};    // Should match with lower price
     
     exchange.AddOrder(sellOrder1);
     exchange.AddOrder(sellOrder2);
@@ -225,6 +225,35 @@ void runTests() {
     
     std::cout << "PASSED (check trade history for price verification)\n";
     testsPassed++;
+    
+    // Test 6: Order cancellation
+    totalTests++;
+    std::cout << "Test 6: Order cancellation... ";
+    exchange.MakeDeposit("canceller", "USD", 100000);  // $1000.00
+    exchange.MakeDeposit("canceller", "ETH", 5);
+    
+    // Place some orders
+    Order buyOrderToCancel{0, "canceller", "Buy", "BTC", 1, 50000, "Open"};  // $500.00
+    Order sellOrderToCancel{0, "canceller", "Sell", "ETH", 2, 4000, "Open"};
+    
+    bool buyOrderPlaced = exchange.AddOrder(buyOrderToCancel);
+    bool sellOrderPlaced = exchange.AddOrder(sellOrderToCancel);
+    
+    if(buyOrderPlaced && sellOrderPlaced) {
+        // Try to cancel the sell order by details (more reliable than ID)
+        bool sellCancelled = exchange.CancelOrder("canceller", "ETH", 2, 4000);
+        // Try to cancel a non-existent order (should fail)
+        bool invalidCancel = !exchange.CancelOrder("canceller", "BTC", 999, 99999);
+        
+        if(sellCancelled && invalidCancel) {
+            std::cout << "PASSED\n";
+            testsPassed++;
+        } else {
+            std::cout << "FAILED\n";
+        }
+    } else {
+        std::cout << "FAILED (orders not placed)\n";
+    }
     
     printSeparator();
     std::cout << "TEST RESULTS: " << testsPassed << "/" << totalTests << " tests passed\n";
@@ -275,8 +304,9 @@ void printMenu() {
     std::cout << "5. View Orders\n";
     std::cout << "6. View Trade History\n";
     std::cout << "7. View Bid-Ask Spreads\n";
-    std::cout << "8. Exit\n";
-    std::cout << "Choose an option (1-8): ";
+    std::cout << "8. Cancel Order\n";
+    std::cout << "9. Exit\n";
+    std::cout << "Choose an option (1-9): ";
 }
 
 void handleUserInput(Exchange& exchange) {
@@ -334,7 +364,7 @@ void handleUserInput(Exchange& exchange) {
             std::cout << "Enter price: ";
             std::cin >> price;
             
-            Order order{username, side, asset, amount, price};
+            Order order{0, username, side, asset, amount, price, "Open"};
             if(exchange.AddOrder(order)) {
                 std::cout << "Order placed successfully.\n";
             } else {
@@ -357,7 +387,54 @@ void handleUserInput(Exchange& exchange) {
             exchange.PrintBidAskSpread(std::cout);
             break;
         }
-        case 8: {
+        case 8: {  // Cancel Order
+            std::cout << "\nCancel Order Options:\n";
+            std::cout << "1. Cancel by Order ID\n";
+            std::cout << "2. Cancel by Order Details\n";
+            std::cout << "3. View Open Orders\n";
+            std::cout << "Choose option (1-3): ";
+            
+            int cancelChoice;
+            std::cin >> cancelChoice;
+            
+            if (cancelChoice == 1) {
+                int orderId;
+                std::string username;
+                std::cout << "Enter username: ";
+                std::cin >> username;
+                std::cout << "Enter order ID: ";
+                std::cin >> orderId;
+                
+                if (exchange.CancelOrder(orderId, username)) {
+                    std::cout << "Order cancelled successfully.\n";
+                } else {
+                    std::cout << "Order not found or cannot be cancelled.\n";
+                }
+            }
+            else if (cancelChoice == 2) {
+                std::string username, asset;
+                int amount, price;
+                std::cout << "Enter username: ";
+                std::cin >> username;
+                std::cout << "Enter asset: ";
+                std::cin >> asset;
+                std::cout << "Enter amount: ";
+                std::cin >> amount;
+                std::cout << "Enter price: ";
+                std::cin >> price;
+                
+                if (exchange.CancelOrder(username, asset, amount, price)) {
+                    std::cout << "Order cancelled successfully.\n";
+                } else {
+                    std::cout << "Order not found or cannot be cancelled.\n";
+                }
+            }
+            else if (cancelChoice == 3) {
+                exchange.PrintOrderIds(std::cout);
+            }
+            break;
+        }
+        case 9: {  // Updated exit case
             std::cout << "Exiting interactive mode.\n";
             exit(0);
         }

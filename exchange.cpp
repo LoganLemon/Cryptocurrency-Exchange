@@ -5,6 +5,9 @@
 
 #include "exchange.hpp"
 
+// Initialize static member
+int Exchange::nextOrderId = 1;
+
 void Exchange::MakeDeposit(const std::string &username, const std::string &asset, int amount){
     if(!ListOfAccounts.AccountExists(username)){
         ListOfAccounts.MakeAccount(username);
@@ -48,23 +51,30 @@ void Exchange::PrintUserPortfolios(std::ostream &os) const{
     }
 }
 bool Exchange::AddOrder(const Order &order){
-    if(TryFillOrder(order)){
-        if(order.side == "Sell"){
-            MakeWithdrawal(order.username, order.asset, order.amount);
+    // Create a new order with ID and status
+    Order newOrder = order;
+    newOrder.orderId = getNextOrderId();
+    newOrder.status = "Open";
+    
+    if(TryFillOrder(newOrder)){
+        if(newOrder.side == "Sell"){
+            MakeWithdrawal(newOrder.username, newOrder.asset, newOrder.amount);
         }
         else{
-            MakeWithdrawal(order.username, "USD", order.amount * order.price);
+            MakeWithdrawal(newOrder.username, "USD", newOrder.amount * newOrder.price);
         }
+        newOrder.status = "Filled";
+        Filled_Orders.push_back(newOrder);
         return true;
     }
-    else if(LegalOrder(order)){
-        if(order.side == "Sell"){
-            MakeWithdrawal(order.username, order.asset, order.amount);
+    else if(LegalOrder(newOrder)){
+        if(newOrder.side == "Sell"){
+            MakeWithdrawal(newOrder.username, newOrder.asset, newOrder.amount);
         }
         else{
-            MakeWithdrawal(order.username, "USD", order.amount * order.price);
+            MakeWithdrawal(newOrder.username, "USD", newOrder.amount * newOrder.price);
         }
-        Open_Orders.push_back(order);
+        Open_Orders.push_back(newOrder);
         return true;
     }
 
@@ -99,8 +109,8 @@ bool Exchange::MakeTrade(const Order &taker, Order &maker){
         int price{std::min(maker.price, taker.price)};
         complete_trade = true;
         Trades.push_back(Trade{maker.username, taker.username, maker.asset, amount, price});
-        Filled_Orders.push_back(Order{maker.username, maker.side, maker.asset, amount, price});
-        Filled_Orders.push_back(Order{taker.username, taker.side, taker.asset, amount, price});
+        Filled_Orders.push_back(Order{0, maker.username, maker.side, maker.asset, amount, price, "Filled"});
+        Filled_Orders.push_back(Order{0, taker.username, taker.side, taker.asset, amount, price, "Filled"});
 
         MakeDeposit(maker.username, maker.asset, amount);
         MakeDeposit(taker.username, "USD", amount * price);
@@ -110,8 +120,8 @@ bool Exchange::MakeTrade(const Order &taker, Order &maker){
         int price{std::max(maker.price, taker.price)};
         complete_trade = true;
         Trades.push_back(Trade{taker.username, maker.username, maker.asset, amount, price});
-        Filled_Orders.push_back(Order{maker.username, maker.side, maker.asset, amount, price});
-        Filled_Orders.push_back(Order{taker.username, taker.side, taker.asset, amount, price});
+        Filled_Orders.push_back(Order{0, maker.username, maker.side, maker.asset, amount, price, "Filled"});
+        Filled_Orders.push_back(Order{0, taker.username, taker.side, taker.asset, amount, price, "Filled"});
 
         MakeDeposit(maker.username, "USD", amount * price);
         MakeDeposit(taker.username, taker.asset, amount);
@@ -234,5 +244,69 @@ void Exchange::PrintBidAskSpread(std::ostream &os) const{
     os << "Asset Bid Ask Spread (in alphabetical order):\n";
     for(Spread sp : bid_ask_spread){
         os << sp.asset << ": Highest Open Buy = " << sp.GetBuyPrice() << " USD and Lowest Open Sell = " << sp.GetSellPrice() << " USD\n";
+    }
+}
+
+// Order cancellation methods
+int Exchange::getNextOrderId() {
+    return nextOrderId++;
+}
+
+bool Exchange::CancelOrder(int orderId, const std::string& username) {
+    // Find the order in Open_Orders
+    auto it = std::find_if(Open_Orders.begin(), Open_Orders.end(),
+        [orderId, username](const Order& order) {
+            return order.orderId == orderId && order.username == username;
+        });
+    
+    if (it != Open_Orders.end()) {
+        Order cancelledOrder = *it;
+        cancelledOrder.status = "Cancelled";
+        
+        // Refund the locked funds
+        RefundCancelledOrder(cancelledOrder);
+        
+        // Remove from open orders
+        Open_Orders.erase(it);
+        
+        // Add to filled orders for history
+        Filled_Orders.push_back(cancelledOrder);
+        
+        return true;
+    }
+    return false;
+}
+
+bool Exchange::CancelOrder(const std::string& username, const std::string& asset, 
+                          int amount, int price) {
+    // Find order by content (for backward compatibility)
+    auto it = std::find_if(Open_Orders.begin(), Open_Orders.end(),
+        [username, asset, amount, price](const Order& order) {
+            return order.username == username && 
+                   order.asset == asset && 
+                   order.amount == amount && 
+                   order.price == price;
+        });
+    
+    if (it != Open_Orders.end()) {
+        return CancelOrder(it->orderId, username);
+    }
+    return false;
+}
+
+void Exchange::RefundCancelledOrder(const Order& order) {
+    if (order.side == "Sell") {
+        // Refund the asset that was locked
+        MakeDeposit(order.username, order.asset, order.amount);
+    } else {
+        // Refund the USD that was locked
+        MakeDeposit(order.username, "USD", order.amount * order.price);
+    }
+}
+
+void Exchange::PrintOrderIds(std::ostream& os) const {
+    os << "Open Orders with IDs:\n";
+    for (const Order& order : Open_Orders) {
+        os << "ID: " << order.orderId << " - " << order << "\n";
     }
 }

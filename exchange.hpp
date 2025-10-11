@@ -10,6 +10,7 @@ class Exchange { // Class for storing and performing operations on a cryptocurre
         Accounts ListOfAccounts;
         std::vector<Trade> Trades; // Stores all Class Trade's that occur on exchange.
         std::vector<Order> Open_Orders; // Stores all Class Order's that are currently unfilled on exchange.
+        static int nextOrderId; // Static counter for unique order IDs
     public:
         std::vector<Order> Filled_Orders; // Stores all Class Order's that were previously filled on exchange.
         void MakeDeposit(const std::string &username, const std::string &asset, int amount); // Attempts to make a deposit into user account. If failed, function returns false.
@@ -22,4 +23,10 @@ class Exchange { // Class for storing and performing operations on a cryptocurre
         void PrintUsersOrders(std::ostream &os) const;
         void PrintTradeHistory(std::ostream &os) const;
         void PrintBidAskSpread(std::ostream &os) const;
+        // Order cancellation methods
+        bool CancelOrder(int orderId, const std::string& username);
+        bool CancelOrder(const std::string& username, const std::string& asset, int amount, int price);
+        void PrintOrderIds(std::ostream& os) const;
+        void RefundCancelledOrder(const Order& order);
+        static int getNextOrderId();
 };

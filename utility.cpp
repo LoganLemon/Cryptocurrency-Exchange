@@ -12,7 +12,9 @@ bool Order::operator==(const Order &other) const{
         username == other.username;
 }
 std::ostream& operator<<(std::ostream &os, const Order &o){
-    os << o.side << " " << o.amount << " " << o.asset << " at " << o.price << " USD by " << o.username;
+    os << "[ID:" << o.orderId << "] " << o.side << " " << o.amount << " " 
+       << o.asset << " at " << o.price << " USD by " << o.username 
+       << " [" << o.status << "]";
     return os;
 }
 std::ostream& operator<<(std::ostream &os, const Trade &t){

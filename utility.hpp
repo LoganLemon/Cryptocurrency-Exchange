@@ -5,11 +5,13 @@
 #include <vector>
 
 struct Order{
+    int orderId = 0;           // Unique identifier for the order
     std::string username;
     std::string side;  // Can be "Buy" or "Sell"
     std::string asset;
     int amount;
     int price;
+    std::string status = "Open";    // "Open", "Filled", "Cancelled"
 
     bool operator==(const Order &other) const;
     friend std::ostream& operator<<(std::ostream &os, const Order &);
